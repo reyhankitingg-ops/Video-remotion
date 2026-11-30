@@ -4,6 +4,7 @@ on:
     paths:
       - 'src/**'
       - 'package.json'
+      - '.github/workflows/render.yml'
 
 jobs:
   render:
@@ -14,6 +15,64 @@ jobs:
         with:
           node-version: 20
       - run: npm install
+
+      # Instal pembuat suara teks Bahasa Indonesia
+      - run: pip install edge-tts gTTS
+
+      # Generate 5 file suara narasi + 1 musik latar ke folder public/
+      - name: Generate Voiceover dan Musik Latar
+        run: |
+          cat << 'EOF' > make_audio.py
+          import os, math, wave, struct, subprocess, asyncio
+          import edge_tts
+          from gtts import gTTS
+
+          os.makedirs("public", exist_ok=True)
+
+          texts = [
+              "Halo, sugeng rawuh di Kota Semarang! Yuk keliling kota penuh sejarah, budaya, dan kuliner legendaris Jawa Tengah!",
+              "Pertama, Lawang Sewu. Bangunan megah berarsitektur Belanda dengan ratusan pintu tinggi yang sangat ikonik!",
+              "Kedua, Kota Lama dan Gereja Blenduk. Spot foto estetik bernuansa Eropa klasik yang bikin serasa liburan di Belanda!",
+              "Ketiga, Lumpia khas Semarang. Kulit renyah berisi rebung gurih, paling pas disantap dengan saus kental dan daun bawang!",
+              "Jadi, kapan nih kamu ke Semarang? Simpan video ini buat daftar liburanmu berikutnya ya! Matur nuwun!"
+          ]
+
+          async def build_tts():
+              for i, t in enumerate(texts, 1):
+                  out_mp3 = f"public/voice{i}.mp3"
+                  try:
+                      comm = edge_tts.Communicate(t, "id-ID-ArdiNeural", rate="+5%")
+                      await comm.save(out_mp3)
+                  except Exception:
+                      gTTS(text=t, lang="id").save(out_mp3)
+
+          asyncio.run(build_tts())
+
+          # Buat musik latar melodi marimba lembut (43 detik)
+          sr = 44100
+          dur = 43
+          notes = [523.25, 659.25, 783.99, 659.25, 587.33, 698.46, 880.00, 698.46]
+          step_samples = int(sr * 0.35)
+          wav_path = "public/bgm.wav"
+
+          with wave.open(wav_path, "w") as wf:
+              wf.setnchannels(1)
+              wf.setsampwidth(2)
+              wf.setframerate(sr)
+              frames = bytearray()
+              for n in range(sr * dur):
+                  idx = (n // step_samples) % len(notes)
+                  pos = (n % step_samples) / sr
+                  freq = notes[idx]
+                  env = math.exp(-pos * 6.5)
+                  val = (math.sin(2 * math.pi * freq * pos) + 0.35 * math.sin(4 * math.pi * freq * pos)) * env * 0.25
+                  frames += struct.pack("<h", int(max(-1, min(1, val)) * 32767))
+              wf.writeframes(frames)
+
+          subprocess.run(["ffmpeg", "-y", "-i", wav_path, "-b:a", "128k", "public/bgm.mp3"], check=True)
+          EOF
+          python3 make_audio.py
+
       - run: npx remotion render src/index.ts TikTokVideo out/video.mp4
       - uses: actions/upload-artifact@v4
         with:
