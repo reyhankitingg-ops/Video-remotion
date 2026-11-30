@@ -8,7 +8,7 @@ export const MyVideo: React.FC = () => {
   return (
     <AbsoluteFill style={{ backgroundColor: '#0f172a', justifyContent: 'center', alignItems: 'center' }}>
       <h1 style={{ color: '#38bdf8', fontSize: 80, fontFamily: 'sans-serif', opacity, textAlign: 'center', padding: 40 }}>
-        Tes Render Remotion dari HP!
+        Tes Render Pertama!
       </h1>
     </AbsoluteFill>
   );
