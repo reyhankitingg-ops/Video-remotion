@@ -7,7 +7,7 @@ export const RemotionRoot: React.FC = () => {
     <Composition
       id="TikTokVideo"
       component={MyVideo}
-      durationInFrames={150}
+      durationInFrames={1260}
       fps={30}
       width={1080}
       height={1920}
